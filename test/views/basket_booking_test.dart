@@ -7,6 +7,7 @@ import 'package:southsea_cinema/repositories/basket_repository.dart';
 import 'package:southsea_cinema/views/basket_view.dart';
 import 'package:southsea_cinema/models/movie.dart';
 import 'package:southsea_cinema/models/basket_item.dart';
+import 'package:southsea_cinema/theme/southsea_cinema_theme.dart';
 
 void main() {
   setUpAll(() {
@@ -276,4 +277,52 @@ void main() {
 
     expect(repository.totalDue, 24.00);
   });
+
+  for (final MapEntry<String, ThemeMode> entry in [
+    const MapEntry<String, ThemeMode>('dark', ThemeMode.dark),
+    const MapEntry<String, ThemeMode>('light', ThemeMode.light),
+  ]) {
+    testWidgets('Basket controls use theme colors in ${entry.key} mode',
+        (tester) async {
+      final ThemeData theme = entry.value == ThemeMode.dark
+          ? SouthseaCinemaTheme.dark
+          : SouthseaCinemaTheme.light;
+      final Color dropdownColor = entry.value == ThemeMode.dark
+          ? Colors.grey[850]!
+          : theme.colorScheme.surface;
+      final Color deleteIconColor = entry.value == ThemeMode.dark
+          ? Colors.redAccent
+          : theme.colorScheme.error;
+      final Movie movie = createMovie('1', 'Interstellar');
+
+      BasketRepository().addToBasket(
+        BasketItem(movie: movie, quantity: 2),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SouthseaCinemaTheme.light,
+          darkTheme: SouthseaCinemaTheme.dark,
+          themeMode: entry.value,
+          home: const BasketView(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final Text movieTitle = tester.widget<Text>(find.text('Interstellar'));
+      expect(movieTitle.style?.color, theme.colorScheme.onSurface);
+
+      final DropdownButton<int> quantityDropdown =
+          tester.widget<DropdownButton<int>>(find.byType(DropdownButton<int>));
+      expect(quantityDropdown.dropdownColor, dropdownColor);
+      expect(quantityDropdown.style?.color, theme.colorScheme.onSurface);
+
+      final IconButton deleteButton =
+          tester.widget<IconButton>(find.byKey(const Key('delete_1')));
+      expect(deleteButton.color, deleteIconColor);
+
+      final Divider divider = tester.widget<Divider>(find.byType(Divider));
+      expect(divider.color, theme.colorScheme.outlineVariant);
+    });
+  }
 }

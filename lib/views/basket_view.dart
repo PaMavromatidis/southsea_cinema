@@ -175,6 +175,11 @@ class _BasketViewState extends State<BasketView> {
   @override
   Widget build(BuildContext context) {
     final basketItems = basketRepository.basketItems;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colorScheme = theme.colorScheme;
+    final Color deleteIconColor = theme.brightness == Brightness.dark
+        ? Colors.redAccent
+        : colorScheme.error;
 
     return Scaffold(
       appBar: AppBar(
@@ -196,8 +201,8 @@ class _BasketViewState extends State<BasketView> {
                         const SizedBox(height: 20),
                         Text(
                           _confirmationMessage,
-                          style: const TextStyle(
-                            color: Colors.green,
+                          style: TextStyle(
+                            color: colorScheme.tertiary,
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                           ),
@@ -216,32 +221,39 @@ class _BasketViewState extends State<BasketView> {
                             return ListTile(
                               title: Text(
                                 item.movie.title,
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  color: colorScheme.onSurface,
                                   fontSize: 22,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                               subtitle: Row(
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Tickets: ',
                                     style: TextStyle(
-                                      color: Colors.white70,
+                                      color: colorScheme.onSurfaceVariant,
                                       fontSize: 16,
                                     ),
                                   ),
                                   DropdownButton<int>(
                                     value: selectedQuantities[item] ??
                                         item.quantity,
-                                    dropdownColor: Colors.grey[850],
+                                    dropdownColor:
+                                        theme.brightness == Brightness.dark
+                                            ? Colors.grey[850]
+                                            : colorScheme.surface,
+                                    style: TextStyle(
+                                      color: colorScheme.onSurface,
+                                    ),
                                     items: [1, 2, 3, 4, 5].map((quantity) {
                                       return DropdownMenuItem<int>(
                                         value: quantity,
                                         child: Text(
                                           '$quantity',
-                                          style: const TextStyle(
-                                              color: Colors.white),
+                                          style: TextStyle(
+                                            color: colorScheme.onSurface,
+                                          ),
                                         ),
                                       );
                                     }).toList(),
@@ -259,8 +271,8 @@ class _BasketViewState extends State<BasketView> {
                                   const SizedBox(width: 15),
                                   Text(
                                     '£${item.totalPrice.toStringAsFixed(2)}',
-                                    style: const TextStyle(
-                                      color: Colors.white70,
+                                    style: TextStyle(
+                                      color: colorScheme.onSurfaceVariant,
                                       fontSize: 16,
                                     ),
                                   ),
@@ -270,9 +282,9 @@ class _BasketViewState extends State<BasketView> {
                                 key: Key('delete_${item.movie.id}'),
                                 icon: const Icon(
                                   Icons.delete,
-                                  color: Colors.redAccent,
                                   size: 28,
                                 ),
+                                color: deleteIconColor,
                                 onPressed: _isBuying
                                     ? null
                                     : () {
@@ -331,7 +343,7 @@ class _BasketViewState extends State<BasketView> {
                     ],
                   ),
           ),
-          const Divider(),
+          Divider(color: colorScheme.outlineVariant),
           const Text(
             'Booking History',
             style: TextStyle(

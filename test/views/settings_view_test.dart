@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,6 +23,57 @@ base class ThemeWriteFailurePreferences extends InMemorySharedPreferencesAsync {
     }
 
     return super.setString(key, value, options);
+  }
+}
+
+base class DelayedSavePreferences extends InMemorySharedPreferencesAsync {
+  DelayedSavePreferences() : super.empty();
+
+  final Completer<void> firstWriteStarted = Completer<void>();
+  final Completer<void> allowFirstWrite = Completer<void>();
+  final Completer<void> themeWriteCompleted = Completer<void>();
+
+  @override
+  Future<bool> setString(
+    String key,
+    String value,
+    SharedPreferencesOptions options,
+  ) async {
+    if (key == 'customerAddress') {
+      firstWriteStarted.complete();
+      await allowFirstWrite.future;
+    }
+
+    final bool result = await super.setString(key, value, options);
+    if (key == ThemePreference.key) {
+      themeWriteCompleted.complete();
+    }
+    return result;
+  }
+}
+
+base class ThemeReadFailurePreferences extends InMemorySharedPreferencesAsync {
+  ThemeReadFailurePreferences()
+      : super.withData(<String, Object>{
+          'customerAddress': 'Saved address',
+          'customerEmail': 'saved@example.com',
+          'patronNumber': '12345',
+          'emailNews': true,
+          ThemePreference.key: 'light',
+        });
+
+  bool failThemeReads = false;
+
+  @override
+  Future<String?> getString(
+    String key,
+    SharedPreferencesOptions options,
+  ) async {
+    if (failThemeReads && key == ThemePreference.key) {
+      throw StateError('Unable to read the theme preference.');
+    }
+
+    return super.getString(key, options);
   }
 }
 
@@ -378,6 +431,106 @@ void main() {
     expect(
       tester.widget<Switch>(find.byKey(const Key('dark_mode_switch'))).value,
       isTrue,
+    );
+  });
+
+  testWidgets('Cancel is ignored while settings are being saved',
+      (WidgetTester tester) async {
+    final preferences = DelayedSavePreferences();
+    SharedPreferencesAsyncPlatform.instance = preferences;
+    ThemeMode? callbackMode;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsView(
+          onThemeModeChanged: (ThemeMode mode) {
+            callbackMode = mode;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('dark_mode_switch')));
+    await tester.pump();
+    await tester.ensureVisible(find.text('SAVE SETTINGS'));
+    await tester.tap(find.text('SAVE SETTINGS'));
+    await tester.runAsync(() => preferences.firstWriteStarted.future);
+
+    await tester.ensureVisible(find.text('CANCEL'));
+    await tester.tap(find.text('CANCEL'));
+    await tester.pump();
+
+    expect(
+      tester.widget<Switch>(find.byKey(const Key('dark_mode_switch'))).value,
+      isFalse,
+    );
+    expect(callbackMode, isNull);
+    expect(find.text('Changes canceled.'), findsNothing);
+
+    preferences.allowFirstWrite.complete();
+    await tester.runAsync(() => preferences.themeWriteCompleted.future);
+    await tester.pumpAndSettle();
+
+    expect(callbackMode, ThemeMode.light);
+    expect(
+      await SharedPreferencesAsync().getString(ThemePreference.key),
+      'light',
+    );
+    expect(find.text('Settings saved successfully!'), findsOneWidget);
+  });
+
+  testWidgets('Cancel reports preference read failures without restoring',
+      (WidgetTester tester) async {
+    final preferences = ThemeReadFailurePreferences();
+    SharedPreferencesAsyncPlatform.instance = preferences;
+    ThemeMode? callbackMode;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SouthseaCinemaTheme.light,
+        darkTheme: SouthseaCinemaTheme.dark,
+        themeMode: ThemeMode.dark,
+        home: SettingsView(
+          onThemeModeChanged: (ThemeMode mode) {
+            callbackMode = mode;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'Unsaved address');
+    await tester.tap(find.byKey(const Key('dark_mode_switch')));
+    await tester.pump();
+    preferences.failThemeReads = true;
+
+    await tester.ensureVisible(find.text('CANCEL'));
+    await tester.tap(find.text('CANCEL'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      'Unsaved address',
+    );
+    expect(
+      tester.widget<Switch>(find.byKey(const Key('dark_mode_switch'))).value,
+      isTrue,
+    );
+    expect(callbackMode, isNull);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+    expect(find.text('Changes canceled.'), findsNothing);
+    expect(
+      find.text('Unable to load saved settings. Please try again.'),
+      findsOneWidget,
+    );
+    preferences.failThemeReads = false;
+    expect(
+      await SharedPreferencesAsync().getString(ThemePreference.key),
+      'light',
     );
   });
 }

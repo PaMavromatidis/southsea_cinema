@@ -27,97 +27,118 @@ class _SettingsViewState extends State<SettingsView> {
   bool _emailPreferences = false;
   bool _isDarkMode = true;
   bool _hasSelectedTheme = false;
+  bool _isProcessingSettings = false;
 
   String _confirmationMessage = '';
 
-  Future<void> _loadThemePreference({bool forceReload = false}) async {
+  Future<bool> _loadPreferences({bool forceThemeReload = false}) async {
+    String? savedAddress;
+    String? savedEmail;
+    String? savedPatronNumber;
+    bool? savedEmailNews;
     String? savedTheme;
 
     try {
+      savedAddress = await _prefs.getString('customerAddress');
+      savedEmail = await _prefs.getString('customerEmail');
+      savedPatronNumber = await _prefs.getString('patronNumber');
+      savedEmailNews = await _prefs.getBool('emailNews');
       savedTheme = await _prefs.getString(ThemePreference.key);
     } catch (error) {
-      debugPrint('Unable to load saved theme preference: $error');
+      debugPrint('Unable to load saved settings: $error');
+      return false;
     }
 
-    if (!mounted) return;
-
-    setState(() {
-      if (forceReload || !_hasSelectedTheme) {
-        _isDarkMode =
-            ThemePreference.fromStorageValue(savedTheme) == ThemeMode.dark;
-        _hasSelectedTheme = false;
-      }
-    });
-  }
-
-  Future<void> _loadPreferences() async {
-    final savedAddress = await _prefs.getString('customerAddress');
-    final savedEmail = await _prefs.getString('customerEmail');
-    final savedPatronNumber = await _prefs.getString('patronNumber');
-    final savedEmailNews = await _prefs.getBool('emailNews');
-
-    if (!mounted) return;
+    if (!mounted) return false;
 
     setState(() {
       _addressController.text = savedAddress ?? '';
       _emailController.text = savedEmail ?? '';
       _patronNumberController.text = savedPatronNumber ?? '';
       _emailPreferences = savedEmailNews ?? false;
+
+      if (forceThemeReload || !_hasSelectedTheme) {
+        _isDarkMode =
+            ThemePreference.fromStorageValue(savedTheme) == ThemeMode.dark;
+        _hasSelectedTheme = false;
+      }
     });
+    return true;
   }
 
   Future<void> _saveSettings() async {
-    final String address = _addressController.text.trim();
-    final String email = _emailController.text.trim();
-    final String patronNumber = _patronNumberController.text.trim();
-    final ThemeMode selectedTheme =
-        _isDarkMode ? ThemeMode.dark : ThemeMode.light;
-
+    if (_isProcessingSettings) return;
+    _isProcessingSettings = true;
     try {
-      await _prefs.setString('customerAddress', address);
-      await _prefs.setString('customerEmail', email);
-      await _prefs.setString('patronNumber', patronNumber);
-      await _prefs.setBool('emailNews', _emailPreferences);
-      await _prefs.setString(
-        ThemePreference.key,
-        ThemePreference.toStorageValue(selectedTheme),
-      );
-    } catch (error) {
+      final String address = _addressController.text.trim();
+      final String email = _emailController.text.trim();
+      final String patronNumber = _patronNumberController.text.trim();
+      final ThemeMode selectedTheme =
+          _isDarkMode ? ThemeMode.dark : ThemeMode.light;
+
+      try {
+        await _prefs.setString('customerAddress', address);
+        await _prefs.setString('customerEmail', email);
+        await _prefs.setString('patronNumber', patronNumber);
+        await _prefs.setBool('emailNews', _emailPreferences);
+        await _prefs.setString(
+          ThemePreference.key,
+          ThemePreference.toStorageValue(selectedTheme),
+        );
+      } catch (error) {
+        if (!mounted) return;
+
+        setState(() {
+          _confirmationMessage = '';
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to save settings. Please try again.'),
+          ),
+        );
+        return;
+      }
+
       if (!mounted) return;
 
+      widget.onThemeModeChanged?.call(selectedTheme);
+
       setState(() {
-        _confirmationMessage = '';
+        _confirmationMessage = 'Settings saved successfully!';
       });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to save settings. Please try again.'),
-        ),
-      );
-      return;
+    } finally {
+      _isProcessingSettings = false;
     }
-
-    if (!mounted) return;
-
-    widget.onThemeModeChanged?.call(selectedTheme);
-
-    setState(() {
-      _confirmationMessage = 'Settings saved successfully!';
-    });
   }
 
   Future<void> _cancelSettings() async {
-    await _loadPreferences();
+    if (_isProcessingSettings) return;
+    _isProcessingSettings = true;
+    try {
+      final bool preferencesLoaded =
+          await _loadPreferences(forceThemeReload: true);
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    await _loadThemePreference(forceReload: true);
+      if (!preferencesLoaded) {
+        setState(() {
+          _confirmationMessage = '';
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to load saved settings. Please try again.'),
+          ),
+        );
+        return;
+      }
 
-    if (!mounted) return;
-
-    setState(() {
-      _confirmationMessage = 'Changes canceled.';
-    });
+      setState(() {
+        _confirmationMessage = 'Changes canceled.';
+      });
+    } finally {
+      _isProcessingSettings = false;
+    }
   }
 
   @override
@@ -128,7 +149,6 @@ class _SettingsViewState extends State<SettingsView> {
     _patronNumberController = TextEditingController();
 
     _loadPreferences();
-    _loadThemePreference();
   }
 
   @override
@@ -200,6 +220,8 @@ class _SettingsViewState extends State<SettingsView> {
                     key: const Key('dark_mode_switch'),
                     value: _isDarkMode,
                     onChanged: (bool value) {
+                      if (_isProcessingSettings) return;
+
                       setState(() {
                         _hasSelectedTheme = true;
                         _isDarkMode = value;

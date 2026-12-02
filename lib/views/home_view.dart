@@ -43,6 +43,8 @@ class _HomeViewState extends State<HomeView> {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -51,12 +53,17 @@ class _HomeViewState extends State<HomeView> {
       ),
       drawer: const NavDrawer(),
       body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(),
+          ? Center(
+              child: CircularProgressIndicator(
+                color: colorScheme.primary,
+              ),
             )
           : _errorMessage != null
               ? Center(
-                  child: Text('Error loading movies: $_errorMessage'),
+                  child: Text(
+                    'Error loading movies: $_errorMessage',
+                    style: TextStyle(color: colorScheme.onSurface),
+                  ),
                 )
               : ListView.builder(
                   itemCount: _movies.length,

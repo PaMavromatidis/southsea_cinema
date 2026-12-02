@@ -10,6 +10,8 @@ class MovieCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -24,24 +26,25 @@ class MovieCard extends StatelessWidget {
             Text(
               movie.title,
               style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black),
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
             ),
             const SizedBox(height: 5),
             Text(
               'Age Rating: ${movie.ageRating}',
-              style: TextStyle(color: Colors.black),
+              style: TextStyle(color: colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
             Text(
               movie.synopsis,
-              style: TextStyle(color: Colors.black),
+              style: TextStyle(color: colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
             Text(
               'Screening Time: ${movie.screeningTime}',
-              style: TextStyle(color: Colors.black),
+              style: TextStyle(color: colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 15),
             PrimaryButton(

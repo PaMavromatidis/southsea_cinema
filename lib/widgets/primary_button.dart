@@ -13,11 +13,16 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final Color foregroundColor = theme.brightness == Brightness.dark
+        ? Colors.white
+        : theme.colorScheme.onPrimary;
+
     return ElevatedButton(
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
         backgroundColor: cinemaBrand,
-        foregroundColor: Colors.white,
+        foregroundColor: foregroundColor,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.zero,
         ),

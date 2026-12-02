@@ -23,6 +23,8 @@ class _MovieListingState extends State<MovieListing> {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(appTitle),
@@ -77,6 +79,11 @@ class _MovieListingState extends State<MovieListing> {
                 children: [
                   DropdownMenu<int>(
                     initialSelection: 0,
+                    textStyle: TextStyle(color: colorScheme.onSurface),
+                    menuStyle: MenuStyle(
+                      backgroundColor:
+                          WidgetStatePropertyAll(colorScheme.surface),
+                    ),
                     onSelected: (int? value) {
                       if (value != null) {
                         setState(() {
