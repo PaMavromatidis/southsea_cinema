@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:southsea_cinema/models/theme_preference.dart';
+import 'package:southsea_cinema/theme/southsea_cinema_theme.dart';
 import 'package:southsea_cinema/views/settings_view.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -12,6 +15,7 @@ void main() {
 
   testWidgets('SettingsView displays correctly', (WidgetTester tester) async {
     await tester.pumpWidget(const MaterialApp(home: SettingsView()));
+    await tester.pumpAndSettle();
 
     // Verify that the SettingsView is displayed
     expect(find.text('Settings'), findsOneWidget);
@@ -22,5 +26,94 @@ void main() {
     expect(find.text('Customer Profile'), findsOneWidget);
     expect(find.text('SAVE SETTINGS'), findsOneWidget);
     expect(find.text('CANCEL'), findsOneWidget);
+    expect(find.text('Dark mode'), findsOneWidget);
+    expect(
+      tester.widget<Switch>(find.byKey(const Key('dark_mode_switch'))).value,
+      isTrue,
+    );
+  });
+
+  testWidgets('Dark mode switch loads a saved light preference',
+      (WidgetTester tester) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData(<String, Object>{
+      ThemePreference.key: 'light',
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: SettingsView()));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Switch>(find.byKey(const Key('dark_mode_switch'))).value,
+      isFalse,
+    );
+  });
+
+  testWidgets('Dark mode switch loads a saved dark preference',
+      (WidgetTester tester) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData(<String, Object>{
+      ThemePreference.key: 'dark',
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: SettingsView()));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Switch>(find.byKey(const Key('dark_mode_switch'))).value,
+      isTrue,
+    );
+  });
+
+  testWidgets('Invalid theme preference defaults the switch to dark',
+      (WidgetTester tester) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData(<String, Object>{
+      ThemePreference.key: 'invalid',
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: SettingsView()));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Switch>(find.byKey(const Key('dark_mode_switch'))).value,
+      isTrue,
+    );
+  });
+
+  testWidgets('Toggling dark mode is local and does not apply or save it',
+      (WidgetTester tester) async {
+    ThemeMode? callbackMode;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SouthseaCinemaTheme.light,
+        darkTheme: SouthseaCinemaTheme.dark,
+        themeMode: ThemeMode.dark,
+        home: SettingsView(
+          onThemeModeChanged: (ThemeMode mode) {
+            callbackMode = mode;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('dark_mode_switch')));
+    await tester.pump();
+
+    expect(
+      tester.widget<Switch>(find.byKey(const Key('dark_mode_switch'))).value,
+      isFalse,
+    );
+    expect(callbackMode, isNull);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+    expect(
+      await SharedPreferencesAsync().getString(ThemePreference.key),
+      isNull,
+    );
   });
 }

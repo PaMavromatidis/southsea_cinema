@@ -298,7 +298,7 @@ void main() {
         findsOneWidget,
       );
       final Switch emailSwitch = tester.widget<Switch>(
-        find.byType(Switch),
+        find.byType(Switch).first,
       );
 
       expect(emailSwitch.value, isTrue);
@@ -331,7 +331,7 @@ void main() {
         '67890',
       );
 
-      await tester.tap(find.byType(Switch));
+      await tester.tap(find.byType(Switch).first);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('SAVE SETTINGS'));
       await tester.pumpAndSettle();

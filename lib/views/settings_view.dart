@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:southsea_cinema/models/theme_preference.dart';
 import 'package:southsea_cinema/widgets/nav_drawer.dart';
 import 'package:southsea_cinema/widgets/primary_button.dart';
 
@@ -24,8 +25,29 @@ class _SettingsViewState extends State<SettingsView> {
   late TextEditingController _emailController;
   late TextEditingController _patronNumberController;
   bool _emailPreferences = false;
+  bool _isDarkMode = true;
+  bool _hasSelectedTheme = false;
 
   String _confirmationMessage = '';
+
+  Future<void> _loadThemePreference() async {
+    String? savedTheme;
+
+    try {
+      savedTheme = await _prefs.getString(ThemePreference.key);
+    } catch (error) {
+      debugPrint('Unable to load saved theme preference: $error');
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      if (!_hasSelectedTheme) {
+        _isDarkMode =
+            ThemePreference.fromStorageValue(savedTheme) == ThemeMode.dark;
+      }
+    });
+  }
 
   Future<void> _loadPreferences() async {
     final savedAddress = await _prefs.getString('customerAddress');
@@ -78,6 +100,7 @@ class _SettingsViewState extends State<SettingsView> {
     _patronNumberController = TextEditingController();
 
     _loadPreferences();
+    _loadThemePreference();
   }
 
   @override
@@ -141,6 +164,21 @@ class _SettingsViewState extends State<SettingsView> {
                     },
                   ),
                   const Text('Receive news by email'),
+                ],
+              ),
+              Row(
+                children: [
+                  Switch(
+                    key: const Key('dark_mode_switch'),
+                    value: _isDarkMode,
+                    onChanged: (bool value) {
+                      setState(() {
+                        _hasSelectedTheme = true;
+                        _isDarkMode = value;
+                      });
+                    },
+                  ),
+                  const Text('Dark mode'),
                 ],
               ),
               const SizedBox(height: 16),
