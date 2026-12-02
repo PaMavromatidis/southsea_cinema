@@ -32,6 +32,19 @@ void main() {
     BasketRepository().clearBasket();
   });
 
+  Movie createMovie(String id, String title) {
+    return Movie(
+      id: id,
+      title: title,
+      synopsis: 'Test movie synopsis.',
+      ageRating: '12A',
+      runtime: '120 minutes',
+      screeningTime: '18:30',
+      ticketPrice: 10.00,
+      posterImage: '',
+    );
+  }
+
   testWidgets('Displays message when no bookings exist', (tester) async {
     await tester.runAsync(() async {
       await tester.pumpWidget(
@@ -203,5 +216,64 @@ void main() {
     );
 
     expect(find.text('Your basket is empty'), findsNothing);
+  });
+
+  testWidgets('Deleting the middle basket item preserves other items',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final Movie firstMovie = createMovie('1', 'Interstellar');
+    final Movie secondMovie = createMovie('2', 'Inception');
+    final Movie thirdMovie = createMovie('3', 'Halloween');
+
+    final BasketRepository repository = BasketRepository();
+
+    repository.addToBasket(
+      BasketItem(movie: firstMovie, quantity: 1),
+    );
+
+    repository.addToBasket(
+      BasketItem(movie: secondMovie, quantity: 1),
+    );
+
+    repository.addToBasket(
+      BasketItem(movie: thirdMovie, quantity: 1),
+    );
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: BasketView(),
+        ),
+      );
+      await CinemaDatabase.instance.getAllBookings();
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.text('Interstellar'), findsOneWidget);
+    expect(find.text('Inception', skipOffstage: false), findsOneWidget);
+    expect(find.text('Halloween', skipOffstage: false), findsOneWidget);
+
+    expect(repository.basketItems.length, 3);
+
+    final Finder deleteMiddleItem =
+        find.byKey(const Key('delete_2'), skipOffstage: false);
+    expect(deleteMiddleItem, findsOneWidget);
+
+    await tester.tap(deleteMiddleItem);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Interstellar'), findsOneWidget);
+    expect(find.text('Inception', skipOffstage: false), findsNothing);
+    expect(find.text('Halloween', skipOffstage: false), findsOneWidget);
+
+    expect(repository.basketItems.length, 2);
+
+    expect(repository.basketItems[0].movie.id, '1');
+    expect(repository.basketItems[1].movie.id, '3');
+
+    expect(repository.totalDue, 24.00);
   });
 }
