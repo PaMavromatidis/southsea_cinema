@@ -4,6 +4,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:southsea_cinema/main.dart';
 import 'package:southsea_cinema/models/theme_preference.dart';
+import 'package:southsea_cinema/views/settings_view.dart';
 
 void main() {
   setUp(() {
@@ -52,6 +53,28 @@ void main() {
     await pumpApp(tester);
 
     expectThemeMode(tester, ThemeMode.dark);
+  });
+
+  testWidgets('Settings route callback updates the application theme',
+      (WidgetTester tester) async {
+    await pumpApp(tester);
+
+    final NavigatorState navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    navigator.pushNamed('/settings');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final SettingsView settings = tester.widget<SettingsView>(
+      find.byType(SettingsView),
+    );
+    expect(settings.onThemeModeChanged, isNotNull);
+
+    settings.onThemeModeChanged!(ThemeMode.light);
+    await tester.pump();
+
+    expectThemeMode(tester, ThemeMode.light);
   });
 
   testWidgets('falls back to dark mode for an invalid preference',

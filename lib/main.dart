@@ -63,6 +63,12 @@ class _SouthseaCinemaAppState extends State<SouthseaCinemaApp> {
     });
   }
 
+  void _updateThemeMode(ThemeMode themeMode) {
+    setState(() {
+      _themeMode = themeMode;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -75,7 +81,8 @@ class _SouthseaCinemaAppState extends State<SouthseaCinemaApp> {
       routes: {
         '/': (context) => const HomeView(),
         '/basket': (context) => const BasketView(),
-        '/settings': (context) => const SettingsView(),
+        '/settings': (context) =>
+            SettingsView(onThemeModeChanged: _updateThemeMode),
       },
     );
   }

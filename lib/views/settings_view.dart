@@ -4,7 +4,12 @@ import 'package:southsea_cinema/widgets/nav_drawer.dart';
 import 'package:southsea_cinema/widgets/primary_button.dart';
 
 class SettingsView extends StatefulWidget {
-  const SettingsView({super.key});
+  final ValueChanged<ThemeMode>? onThemeModeChanged;
+
+  const SettingsView({
+    super.key,
+    this.onThemeModeChanged,
+  });
 
   @override
   State<SettingsView> createState() {
