@@ -232,4 +232,152 @@ void main() {
     );
     expect(find.text('Settings saved successfully!'), findsNothing);
   });
+
+  testWidgets('Cancel restores saved light mode without applying it',
+      (WidgetTester tester) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData(<String, Object>{
+      ThemePreference.key: 'light',
+    });
+    ThemeMode? callbackMode;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SouthseaCinemaTheme.light,
+        darkTheme: SouthseaCinemaTheme.dark,
+        themeMode: ThemeMode.dark,
+        home: SettingsView(
+          onThemeModeChanged: (ThemeMode mode) {
+            callbackMode = mode;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('dark_mode_switch')));
+    await tester.pump();
+    expect(
+      tester.widget<Switch>(find.byKey(const Key('dark_mode_switch'))).value,
+      isTrue,
+    );
+
+    await tester.ensureVisible(find.text('CANCEL'));
+    await tester.tap(find.text('CANCEL'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Switch>(find.byKey(const Key('dark_mode_switch'))).value,
+      isFalse,
+    );
+    expect(callbackMode, isNull);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+    expect(
+      await SharedPreferencesAsync().getString(ThemePreference.key),
+      'light',
+    );
+    expect(find.text('Changes canceled.'), findsOneWidget);
+  });
+
+  testWidgets('Cancel restores saved dark mode', (WidgetTester tester) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData(<String, Object>{
+      ThemePreference.key: 'dark',
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: SettingsView()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('dark_mode_switch')));
+    await tester.pump();
+    await tester.ensureVisible(find.text('CANCEL'));
+    await tester.tap(find.text('CANCEL'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Switch>(find.byKey(const Key('dark_mode_switch'))).value,
+      isTrue,
+    );
+    expect(
+      await SharedPreferencesAsync().getString(ThemePreference.key),
+      'dark',
+    );
+  });
+
+  testWidgets('Cancel defaults to dark mode when no preference exists',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MaterialApp(home: SettingsView()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('dark_mode_switch')));
+    await tester.pump();
+    await tester.ensureVisible(find.text('CANCEL'));
+    await tester.tap(find.text('CANCEL'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Switch>(find.byKey(const Key('dark_mode_switch'))).value,
+      isTrue,
+    );
+    expect(
+      await SharedPreferencesAsync().getString(ThemePreference.key),
+      isNull,
+    );
+  });
+
+  testWidgets('Cancel restores saved customer and email preferences',
+      (WidgetTester tester) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData(<String, Object>{
+      'customerAddress': '25 High Street',
+      'customerEmail': 'saved@example.com',
+      'patronNumber': '12345',
+      'emailNews': true,
+      ThemePreference.key: 'dark',
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: SettingsView()));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextField).at(0),
+      'Unsaved address',
+    );
+    await tester.enterText(
+      find.byType(TextField).at(1),
+      'unsaved@example.com',
+    );
+    await tester.enterText(
+      find.byType(TextField).at(2),
+      '99999',
+    );
+    await tester.tap(find.byType(Switch).first);
+    await tester.tap(find.byKey(const Key('dark_mode_switch')));
+    await tester.pump();
+
+    await tester.ensureVisible(find.text('CANCEL'));
+    await tester.tap(find.text('CANCEL'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(0)).controller!.text,
+      '25 High Street',
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+      'saved@example.com',
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(2)).controller!.text,
+      '12345',
+    );
+    expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
+    expect(
+      tester.widget<Switch>(find.byKey(const Key('dark_mode_switch'))).value,
+      isTrue,
+    );
+  });
 }

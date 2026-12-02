@@ -30,7 +30,7 @@ class _SettingsViewState extends State<SettingsView> {
 
   String _confirmationMessage = '';
 
-  Future<void> _loadThemePreference() async {
+  Future<void> _loadThemePreference({bool forceReload = false}) async {
     String? savedTheme;
 
     try {
@@ -42,9 +42,10 @@ class _SettingsViewState extends State<SettingsView> {
     if (!mounted) return;
 
     setState(() {
-      if (!_hasSelectedTheme) {
+      if (forceReload || !_hasSelectedTheme) {
         _isDarkMode =
             ThemePreference.fromStorageValue(savedTheme) == ThemeMode.dark;
+        _hasSelectedTheme = false;
       }
     });
   }
@@ -107,6 +108,10 @@ class _SettingsViewState extends State<SettingsView> {
 
   Future<void> _cancelSettings() async {
     await _loadPreferences();
+
+    if (!mounted) return;
+
+    await _loadThemePreference(forceReload: true);
 
     if (!mounted) return;
 
