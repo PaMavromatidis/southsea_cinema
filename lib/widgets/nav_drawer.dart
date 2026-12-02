@@ -6,8 +6,14 @@ class NavDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme colorScheme = theme.colorScheme;
+    final Color closeIconColor = theme.brightness == Brightness.dark
+        ? colorScheme.primary
+        : colorScheme.onSurface;
+
     return Drawer(
-      backgroundColor: cinemaBackground,
+      backgroundColor: theme.scaffoldBackgroundColor,
       child: SafeArea(
         child: ListView(
           padding: EdgeInsets.zero,
@@ -15,19 +21,20 @@ class NavDrawer extends StatelessWidget {
             Container(
               height: 60,
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              color: cinemaSurface,
+              color: colorScheme.surface,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       appTitle,
-                      style: cinemaHeaderStyle,
+                      style: cinemaHeaderStyle.copyWith(
+                          color: colorScheme.onSurface),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: cinemaBrand),
+                    icon: Icon(Icons.close, color: closeIconColor),
                     onPressed: () {
                       Navigator.pop(context);
                     },
@@ -35,9 +42,14 @@ class NavDrawer extends StatelessWidget {
                 ],
               ),
             ),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: colorScheme.outlineVariant,
+            ),
             const DrawerTile(title: 'Home', route: '/'),
             const DrawerTile(title: 'Basket', route: '/basket'),
-            const DrawerTile(title: 'Settings', route: '/settings')
+            const DrawerTile(title: 'Settings', route: '/settings'),
           ],
         ),
       ),
@@ -53,8 +65,10 @@ class DrawerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Color textColor = Theme.of(context).colorScheme.onSurface;
+
     return ListTile(
-      title: Text(title, style: const TextStyle(color: cinemaFontWhite)),
+      title: Text(title, style: TextStyle(color: textColor)),
       onTap: () {
         Navigator.pop(context);
         if (route != null) {
