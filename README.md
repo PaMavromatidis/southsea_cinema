@@ -31,8 +31,16 @@ booking details, a basket, booking history, and customer settings.
 
 ### Booking history
 
-- Stores booking numbers, summaries, totals, and dates in a local SQLite
-  database using `sqflite`.
+- Uses SQLite database version 2. Each booking can have multiple related
+  `booking_items` rows linked by `booking_items.booking_id` to `bookings.id`.
+- Automatically migrates version 1 databases to version 2 without changing
+  existing bookings.
+- Saves the booking and its items in one transaction. If an item insert fails,
+  the transaction rolls back and the basket is not cleared.
+- Stores movie IDs, titles, screening times, unit prices, and quantities as
+  purchase-time snapshots. History displays item quantities, unit prices, and
+  line totals.
+- Continues to show the original summary for older bookings without item rows.
 - Displays saved bookings in descending booking-number order.
 - Adds three sample bookings when the database is first created.
 
