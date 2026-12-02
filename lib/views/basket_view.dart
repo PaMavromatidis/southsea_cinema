@@ -5,6 +5,7 @@ import 'package:southsea_cinema/widgets/nav_drawer.dart';
 import 'package:southsea_cinema/widgets/primary_button.dart';
 import 'package:southsea_cinema/database/cinema_db.dart';
 import 'package:southsea_cinema/models/booking.dart';
+import 'package:southsea_cinema/models/booking_item.dart';
 
 class BasketView extends StatefulWidget {
   const BasketView({super.key});
@@ -21,6 +22,7 @@ class _BasketViewState extends State<BasketView> {
 
   String _confirmationMessage = '';
   List<Booking> _bookings = [];
+  Map<int, List<BookingItem>> _bookingItemsById = {};
   bool _loading = true;
   String _errorMessage = '';
   bool _isBuying = false;
@@ -63,7 +65,9 @@ class _BasketViewState extends State<BasketView> {
       _confirmationMessage = '';
     });
 
-    final String summary = basketRepository.basketItems
+    final List<BasketItem> purchaseItems =
+        List<BasketItem>.unmodifiable(basketRepository.basketItems);
+    final String summary = purchaseItems
         .map((item) => '${item.quantity} x ${item.movie.title}')
         .join(', ');
 
@@ -81,7 +85,19 @@ class _BasketViewState extends State<BasketView> {
         date: date,
       );
 
-      await CinemaDatabase.instance.insertBooking(booking);
+      await CinemaDatabase.instance.saveBookingWithItems(
+        booking,
+        (int bookingId) => purchaseItems.map(
+          (item) => BookingItem(
+            bookingId: bookingId,
+            movieId: item.movie.id,
+            movieTitle: item.movie.title,
+            screeningTime: item.movie.screeningTime,
+            unitPrice: item.movie.ticketPrice,
+            quantity: item.quantity,
+          ),
+        ),
+      );
 
       basketRepository.clearBasket();
       selectedQuantities.clear();
@@ -118,6 +134,15 @@ class _BasketViewState extends State<BasketView> {
     try {
       final List<Booking> bookings =
           await CinemaDatabase.instance.getAllBookings();
+      final Map<int, List<BookingItem>> bookingItemsById = {};
+
+      for (final Booking booking in bookings) {
+        final int? bookingId = booking.id;
+        if (bookingId != null) {
+          bookingItemsById[bookingId] =
+              await CinemaDatabase.instance.getBookingItems(bookingId);
+        }
+      }
 
       if (!mounted) {
         return;
@@ -125,6 +150,7 @@ class _BasketViewState extends State<BasketView> {
 
       setState(() {
         _bookings = bookings;
+        _bookingItemsById = bookingItemsById;
         _loading = false;
         _errorMessage = '';
       });
@@ -141,6 +167,8 @@ class _BasketViewState extends State<BasketView> {
   }
 
   Widget _buildBookingHistory() {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+
     if (_loading) {
       return const Center(
         child: CircularProgressIndicator(),
@@ -157,14 +185,83 @@ class _BasketViewState extends State<BasketView> {
 
     return Column(
       children: _bookings.map((booking) {
+        final int? bookingId = booking.id;
+        final List<BookingItem> bookingItems = bookingId == null
+            ? const <BookingItem>[]
+            : _bookingItemsById[bookingId] ?? const <BookingItem>[];
+
         return Card(
-          child: ListTile(
-            title: Text('Booking #${booking.bookingNumber}'),
-            subtitle: Text(
-              '${booking.summary}\n${booking.date}',
-            ),
-            trailing: Text(
-              '£${booking.total.toStringAsFixed(2)}',
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Booking #${booking.bookingNumber}',
+                        style: TextStyle(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('£${booking.total.toStringAsFixed(2)}'),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (bookingItems.isEmpty)
+                  Text(booking.summary)
+                else
+                  ...bookingItems.map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.movieTitle,
+                            style: TextStyle(
+                              color: colorScheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            'Screening time: ${item.screeningTime}',
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          Text(
+                            'Quantity: ${item.quantity}',
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          Text(
+                            'Unit price: £${item.unitPrice.toStringAsFixed(2)}',
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          Text(
+                            'Line total: £${item.lineTotal.toStringAsFixed(2)}',
+                            style: TextStyle(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                Text(
+                  booking.date,
+                  style: TextStyle(color: colorScheme.onSurfaceVariant),
+                ),
+              ],
             ),
           ),
         );
@@ -227,7 +324,9 @@ class _BasketViewState extends State<BasketView> {
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              subtitle: Row(
+                              subtitle: Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 15,
                                 children: [
                                   Text(
                                     'Tickets: ',
@@ -268,7 +367,6 @@ class _BasketViewState extends State<BasketView> {
                                             }
                                           },
                                   ),
-                                  const SizedBox(width: 15),
                                   Text(
                                     '£${item.totalPrice.toStringAsFixed(2)}',
                                     style: TextStyle(
@@ -324,8 +422,10 @@ class _BasketViewState extends State<BasketView> {
                               ],
                             ),
                             const SizedBox(height: 20),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              spacing: 12,
+                              runSpacing: 8,
                               children: [
                                 PrimaryButton(
                                   label: 'UPDATE ORDER',

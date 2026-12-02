@@ -1,6 +1,7 @@
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:southsea_cinema/models/booking.dart';
+import 'package:southsea_cinema/models/booking_item.dart';
 
 class CinemaDatabase {
   CinemaDatabase._internal();
@@ -112,6 +113,26 @@ class CinemaDatabase {
     return await db.insert('bookings', booking.toMap());
   }
 
+  Future<int> saveBookingWithItems(
+    Booking booking,
+    Iterable<BookingItem> Function(int bookingId) createItems,
+  ) async {
+    final Database db = await database;
+
+    return db.transaction((Transaction txn) async {
+      final int bookingId = await txn.insert('bookings', booking.toMap());
+
+      for (final BookingItem item in createItems(bookingId)) {
+        final Map<String, Object?> itemData = item.toMap()
+          ..remove('id')
+          ..['booking_id'] = bookingId;
+        await txn.insert('booking_items', itemData);
+      }
+
+      return bookingId;
+    });
+  }
+
   Future<List<Booking>> getAllBookings() async {
     final Database db = await database;
 
@@ -127,6 +148,18 @@ class CinemaDatabase {
     }
 
     return bookings;
+  }
+
+  Future<List<BookingItem>> getBookingItems(int bookingId) async {
+    final Database db = await database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'booking_items',
+      where: 'booking_id = ?',
+      whereArgs: <Object?>[bookingId],
+      orderBy: 'id ASC',
+    );
+
+    return rows.map(BookingItem.fromMap).toList();
   }
 
   Future<int> getNextBookingNumber() async {

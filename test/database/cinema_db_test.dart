@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart';
 import 'package:southsea_cinema/database/cinema_db.dart';
 import 'package:southsea_cinema/models/booking.dart';
+import 'package:southsea_cinema/models/booking_item.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -13,6 +14,24 @@ void main() {
       summary: '2 x Interstellar',
       total: 20.00,
       date: '27/11/2026 15:30',
+    );
+  }
+
+  BookingItem makeBookingItem(
+    int bookingId, {
+    String movieId = 'movie-1',
+    String movieTitle = 'Interstellar',
+    String screeningTime = '18:30',
+    double unitPrice = 10.00,
+    int quantity = 2,
+  }) {
+    return BookingItem(
+      bookingId: bookingId,
+      movieId: movieId,
+      movieTitle: movieTitle,
+      screeningTime: screeningTime,
+      unitPrice: unitPrice,
+      quantity: quantity,
     );
   }
 
@@ -164,6 +183,106 @@ void main() {
     await expectInvalidItem(unitPrice: -0.01, quantity: 1);
     await expectInvalidItem(unitPrice: 10.00, quantity: 0);
     await expectInvalidItem(unitPrice: 10.00, quantity: -1);
+  });
+
+  test('Booking and multiple items are saved with the generated row ID',
+      () async {
+    final Booking booking = makeBooking(1001);
+
+    final int bookingId = await CinemaDatabase.instance.saveBookingWithItems(
+      booking,
+      (int parentId) => <BookingItem>[
+        makeBookingItem(
+          parentId,
+          movieTitle: 'Interstellar',
+          unitPrice: 10.00,
+          quantity: 2,
+        ),
+        makeBookingItem(
+          parentId,
+          movieId: 'movie-2',
+          movieTitle: 'Inception',
+          screeningTime: '20:30',
+          unitPrice: 12.50,
+          quantity: 1,
+        ),
+      ],
+    );
+
+    final List<Booking> bookings =
+        await CinemaDatabase.instance.getAllBookings();
+    final List<BookingItem> bookingItems =
+        await CinemaDatabase.instance.getBookingItems(bookingId);
+
+    expect(bookingId, isNot(1001));
+    expect(bookings, hasLength(1));
+    expect(bookings.single.id, bookingId);
+    expect(bookings.single.bookingNumber, 1001);
+    expect(bookingItems, hasLength(2));
+    expect(bookingItems[0].bookingId, bookingId);
+    expect(bookingItems[0].movieId, 'movie-1');
+    expect(bookingItems[0].movieTitle, 'Interstellar');
+    expect(bookingItems[0].screeningTime, '18:30');
+    expect(bookingItems[0].unitPrice, 10.00);
+    expect(bookingItems[0].quantity, 2);
+    expect(bookingItems[0].lineTotal, 20.00);
+    expect(bookingItems[1].movieId, 'movie-2');
+    expect(bookingItems[1].movieTitle, 'Inception');
+    expect(bookingItems[1].screeningTime, '20:30');
+    expect(bookingItems[1].unitPrice, 12.50);
+    expect(bookingItems[1].quantity, 1);
+    expect(bookingItems[1].lineTotal, 12.50);
+  });
+
+  test('Booking item lookup only returns rows for the requested booking',
+      () async {
+    final List<int> bookingIds = [];
+
+    for (final int bookingNumber in [1001, 1002]) {
+      final int bookingId = await CinemaDatabase.instance.saveBookingWithItems(
+        makeBooking(bookingNumber),
+        (int parentId) => <BookingItem>[
+          makeBookingItem(parentId, movieTitle: 'Booking $bookingNumber'),
+        ],
+      );
+      bookingIds.add(bookingId);
+    }
+
+    final List<BookingItem> firstBookingItems =
+        await CinemaDatabase.instance.getBookingItems(bookingIds.first);
+
+    expect(firstBookingItems, hasLength(1));
+    expect(firstBookingItems.single.movieTitle, 'Booking 1001');
+    expect(
+      firstBookingItems.single.bookingId,
+      bookingIds.first,
+    );
+  });
+
+  test('A failed item insert rolls back the booking and previous items',
+      () async {
+    await expectLater(
+      CinemaDatabase.instance.saveBookingWithItems(
+        makeBooking(1001),
+        (int bookingId) => <BookingItem>[
+          makeBookingItem(bookingId, movieTitle: 'Valid item'),
+          makeBookingItem(
+            bookingId,
+            movieId: 'movie-invalid',
+            movieTitle: 'Invalid item',
+            unitPrice: -1.00,
+          ),
+        ],
+      ),
+      throwsA(isA<Exception>()),
+    );
+
+    expect(await CinemaDatabase.instance.getAllBookings(), isEmpty);
+
+    final Database database = await CinemaDatabase.instance.database;
+    final List<Map<String, Object?>> rows =
+        await database.query('booking_items');
+    expect(rows, isEmpty);
   });
 
   test('Version 1 database migrates without changing existing bookings',
