@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:southsea_cinema/constants.dart';
+import 'package:southsea_cinema/models/theme_preference.dart';
+import 'package:southsea_cinema/theme/southsea_cinema_theme.dart';
 import 'package:southsea_cinema/views/home_view.dart';
 import 'package:southsea_cinema/views/settings_view.dart';
 import 'package:southsea_cinema/views/basket_view.dart';
@@ -25,31 +28,49 @@ void main() {
   }
 }
 
-class SouthseaCinemaApp extends StatelessWidget {
+class SouthseaCinemaApp extends StatefulWidget {
   const SouthseaCinemaApp({super.key});
+
+  @override
+  State<SouthseaCinemaApp> createState() => _SouthseaCinemaAppState();
+}
+
+class _SouthseaCinemaAppState extends State<SouthseaCinemaApp> {
+  final SharedPreferencesAsync _prefs = SharedPreferencesAsync();
+  ThemeMode _themeMode = ThemeMode.dark;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadThemeMode();
+  }
+
+  Future<void> _loadThemeMode() async {
+    String? savedTheme;
+
+    try {
+      savedTheme = await _prefs.getString(ThemePreference.key);
+    } catch (error) {
+      debugPrint('Unable to load saved theme preference: $error');
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _themeMode = ThemePreference.fromStorageValue(savedTheme);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: appTitle,
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: cinemaBackground,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: cinemaBrand,
-          primary: cinemaBrand,
-          surface: cinemaSurface,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: cinemaSurface,
-          iconTheme: IconThemeData(color: cinemaBrand),
-          titleTextStyle: cinemaHeaderStyle,
-          centerTitle: true,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          surfaceTintColor: Colors.transparent,
-        ),
-      ),
+      theme: SouthseaCinemaTheme.light,
+      darkTheme: SouthseaCinemaTheme.dark,
+      themeMode: _themeMode,
       initialRoute: '/',
       routes: {
         '/': (context) => const HomeView(),
