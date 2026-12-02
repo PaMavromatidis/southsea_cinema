@@ -122,6 +122,55 @@ void main() {
     );
   });
 
+  testWidgets('UPDATE ORDER applies a selected ticket quantity',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final Movie movie = createMovie('1', 'Interstellar');
+    final BasketRepository repository = BasketRepository();
+    repository.addToBasket(BasketItem(movie: movie, quantity: 2));
+
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        const MaterialApp(home: BasketView()),
+      );
+      await CinemaDatabase.instance.getAllBookings();
+    });
+    await tester.pumpAndSettle();
+
+    expect(repository.basketItems.single.quantity, 2);
+    expect(find.text('Ticket Subtotal: £20.00'), findsOneWidget);
+    expect(find.text('Service Charge: £4.00'), findsOneWidget);
+    expect(find.text('Total Due: £24.00'), findsOneWidget);
+
+    final Finder quantityDropdown = find.byType(DropdownButton<int>);
+    await tester.ensureVisible(quantityDropdown);
+    await tester.tap(quantityDropdown);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4').last);
+    await tester.pumpAndSettle();
+
+    expect(repository.basketItems.single.quantity, 2);
+    expect(find.text('Ticket Subtotal: £20.00'), findsOneWidget);
+    expect(find.text('Total Due: £24.00'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('UPDATE ORDER'));
+    await tester.tap(find.text('UPDATE ORDER'));
+    await tester.pumpAndSettle();
+
+    expect(repository.basketItems.single.quantity, 4);
+    expect(find.text('Ticket Subtotal: £40.00'), findsOneWidget);
+    expect(find.text('Service Charge: £4.00'), findsOneWidget);
+    expect(find.text('Total Due: £44.00'), findsOneWidget);
+    expect(
+      tester.widget<DropdownButton<int>>(quantityDropdown).value,
+      4,
+    );
+  });
+
   testWidgets('Successful checkout saves booking and clears basket',
       (tester) async {
     final Movie movie = Movie(

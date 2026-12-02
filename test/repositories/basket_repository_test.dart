@@ -74,5 +74,47 @@ void main() {
       expect(basketRepository.totalPrice, 0.0);
       expect(basketRepository.basketItems, isEmpty);
     });
+
+    test('Updating an item quantity replaces it and recalculates totals', () {
+      final BasketItem basketItem = BasketItem(movie: movie1, quantity: 2);
+      basketRepository.addToBasket(basketItem);
+
+      basketRepository.updateQuantity(basketItem, 4);
+
+      expect(basketRepository.basketItems, hasLength(1));
+      expect(basketRepository.basketItems.single.quantity, 4);
+      expect(basketRepository.totalPrice, 34.0);
+      expect(basketRepository.serviceCharge, 4.0);
+      expect(basketRepository.totalDue, 38.0);
+    });
+
+    test('Rejecting quantities outside the supported range preserves basket',
+        () {
+      final BasketItem basketItem = BasketItem(movie: movie1, quantity: 2);
+      basketRepository.addToBasket(basketItem);
+
+      basketRepository.updateQuantity(basketItem, 0);
+      basketRepository.updateQuantity(basketItem, 6);
+
+      expect(basketRepository.basketItems, hasLength(1));
+      expect(basketRepository.basketItems.single, same(basketItem));
+      expect(basketRepository.basketItems.single.quantity, 2);
+      expect(basketRepository.totalPrice, 17.0);
+      expect(basketRepository.totalDue, 21.0);
+    });
+
+    test('Updating an item not in the basket does not change basket contents',
+        () {
+      final BasketItem basketItem = BasketItem(movie: movie1, quantity: 2);
+      final BasketItem absentItem = BasketItem(movie: movie2, quantity: 1);
+      basketRepository.addToBasket(basketItem);
+
+      basketRepository.updateQuantity(absentItem, 3);
+
+      expect(basketRepository.basketItems, hasLength(1));
+      expect(basketRepository.basketItems.single, same(basketItem));
+      expect(basketRepository.basketItems.single.quantity, 2);
+      expect(basketRepository.totalDue, 21.0);
+    });
   });
 }
