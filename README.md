@@ -31,8 +31,9 @@ booking details, a basket, booking history, and customer settings.
 
 ### Booking history
 
-- Uses SQLite database version 2. Each booking can have multiple related
-  `booking_items` rows linked by `booking_items.booking_id` to `bookings.id`.
+- Uses SQLite database version 2 and a one-to-many relationship: each booking
+  can have multiple `booking_items` rows linked by `booking_items.booking_id`
+  to `bookings.id`.
 - Automatically migrates version 1 databases to version 2 without changing
   existing bookings.
 - Saves the booking and its items in one transaction. If an item insert fails,
