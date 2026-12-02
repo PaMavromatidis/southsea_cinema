@@ -2,16 +2,11 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Southsea Cinema (Edge)",
+      "name": "Southsea Cinema (Android)",
       "request": "launch",
       "type": "dart",
-      "deviceId": "edge"
-    },
-    {
-      "name": "Southsea Cinema (Chrome)",
-      "request": "launch",
-      "type": "dart",
-      "deviceId": "chrome"
+      "program": "lib/main.dart",
+      "flutterMode": "debug"
     }
   ]
 }
