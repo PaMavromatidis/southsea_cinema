@@ -32,9 +32,15 @@ class CinemaDatabase {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
+      onConfigure: configureDatabase,
       onCreate: _createDB,
+      onUpgrade: _onUpgrade,
     );
+  }
+
+  Future<void> configureDatabase(Database db) async {
+    await db.execute('PRAGMA foreign_keys = ON');
   }
 
   Future<void> createTables(Database db, int version) async {
@@ -47,6 +53,32 @@ class CinemaDatabase {
         date TEXT NOT NULL
       )
     ''');
+
+    await _createBookingItemsTable(db);
+  }
+
+  Future<void> _createBookingItemsTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS booking_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        booking_id INTEGER NOT NULL REFERENCES bookings(id),
+        movie_id TEXT NOT NULL,
+        movie_title TEXT NOT NULL,
+        screening_time TEXT NOT NULL,
+        unit_price REAL NOT NULL CHECK (unit_price >= 0),
+        quantity INTEGER NOT NULL CHECK (quantity > 0)
+      )
+    ''');
+  }
+
+  Future<void> _onUpgrade(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) {
+      await _createBookingItemsTable(db);
+    }
   }
 
   Future<void> _createDB(Database db, int version) async {
