@@ -7,6 +7,23 @@ import 'package:southsea_cinema/views/settings_view.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+base class ThemeWriteFailurePreferences extends InMemorySharedPreferencesAsync {
+  ThemeWriteFailurePreferences() : super.empty();
+
+  @override
+  Future<bool> setString(
+    String key,
+    String value,
+    SharedPreferencesOptions options,
+  ) async {
+    if (key == ThemePreference.key) {
+      throw StateError('Unable to write the theme preference.');
+    }
+
+    return super.setString(key, value, options);
+  }
+}
+
 void main() {
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
@@ -115,5 +132,104 @@ void main() {
       await SharedPreferencesAsync().getString(ThemePreference.key),
       isNull,
     );
+  });
+
+  testWidgets('Saving light mode persists it and invokes the callback',
+      (WidgetTester tester) async {
+    ThemeMode? callbackMode;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsView(
+          onThemeModeChanged: (ThemeMode mode) {
+            callbackMode = mode;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('dark_mode_switch')));
+    await tester.pump();
+    await tester.ensureVisible(find.text('SAVE SETTINGS'));
+    await tester.tap(find.text('SAVE SETTINGS'));
+    await tester.pumpAndSettle();
+
+    expect(callbackMode, ThemeMode.light);
+    expect(
+      await SharedPreferencesAsync().getString(ThemePreference.key),
+      'light',
+    );
+    expect(find.text('Settings saved successfully!'), findsOneWidget);
+  });
+
+  testWidgets('Saving dark mode persists it and invokes the callback',
+      (WidgetTester tester) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData(<String, Object>{
+      ThemePreference.key: 'light',
+    });
+    ThemeMode? callbackMode;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsView(
+          onThemeModeChanged: (ThemeMode mode) {
+            callbackMode = mode;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('dark_mode_switch')));
+    await tester.pump();
+    await tester.ensureVisible(find.text('SAVE SETTINGS'));
+    await tester.tap(find.text('SAVE SETTINGS'));
+    await tester.pumpAndSettle();
+
+    expect(callbackMode, ThemeMode.dark);
+    expect(
+      await SharedPreferencesAsync().getString(ThemePreference.key),
+      'dark',
+    );
+    expect(find.text('Settings saved successfully!'), findsOneWidget);
+  });
+
+  testWidgets('Failed theme save does not apply theme or report success',
+      (WidgetTester tester) async {
+    SharedPreferencesAsyncPlatform.instance = ThemeWriteFailurePreferences();
+    ThemeMode? callbackMode;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SouthseaCinemaTheme.light,
+        darkTheme: SouthseaCinemaTheme.dark,
+        themeMode: ThemeMode.dark,
+        home: SettingsView(
+          onThemeModeChanged: (ThemeMode mode) {
+            callbackMode = mode;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('dark_mode_switch')));
+    await tester.pump();
+    await tester.ensureVisible(find.text('SAVE SETTINGS'));
+    await tester.tap(find.text('SAVE SETTINGS'));
+    await tester.pumpAndSettle();
+
+    expect(callbackMode, isNull);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+    expect(
+      find.text('Unable to save settings. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Settings saved successfully!'), findsNothing);
   });
 }

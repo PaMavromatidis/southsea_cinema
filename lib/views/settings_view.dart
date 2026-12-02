@@ -69,13 +69,36 @@ class _SettingsViewState extends State<SettingsView> {
     final String address = _addressController.text.trim();
     final String email = _emailController.text.trim();
     final String patronNumber = _patronNumberController.text.trim();
+    final ThemeMode selectedTheme =
+        _isDarkMode ? ThemeMode.dark : ThemeMode.light;
 
-    await _prefs.setString('customerAddress', address);
-    await _prefs.setString('customerEmail', email);
-    await _prefs.setString('patronNumber', patronNumber);
-    await _prefs.setBool('emailNews', _emailPreferences);
+    try {
+      await _prefs.setString('customerAddress', address);
+      await _prefs.setString('customerEmail', email);
+      await _prefs.setString('patronNumber', patronNumber);
+      await _prefs.setBool('emailNews', _emailPreferences);
+      await _prefs.setString(
+        ThemePreference.key,
+        ThemePreference.toStorageValue(selectedTheme),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _confirmationMessage = '';
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to save settings. Please try again.'),
+        ),
+      );
+      return;
+    }
 
     if (!mounted) return;
+
+    widget.onThemeModeChanged?.call(selectedTheme);
 
     setState(() {
       _confirmationMessage = 'Settings saved successfully!';
